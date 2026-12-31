@@ -1,3 +1,4 @@
+# Treat MSYS builds as Windows for runtime source selection.
 if (WIN32 OR CMAKE_SYSTEM_NAME MATCHES "MSYS")
     set(XMRIG_OS_WIN ON)
 elseif (APPLE)

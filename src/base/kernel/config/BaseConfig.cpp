@@ -48,6 +48,7 @@ namespace xmrig {
 
 
 #ifdef XMRIG_FEATURE_MO_BENCHMARK
+// Persisted controls for algo-perf benchmarking and switch throttling.
 const char *BaseConfig::kAlgoMinTime    = "algo-min-time";
 const char *BaseConfig::kAlgoPerf       = "algo-perf";
 #endif
@@ -94,6 +95,7 @@ bool xmrig::BaseConfig::read(const IJsonReader &reader, const char *fileName)
     m_background        = reader.getBool(kBackground, m_background);
     m_dryRun            = reader.getBool(kDryRun, m_dryRun);
 #   ifdef XMRIG_FEATURE_MO_BENCHMARK
+    // Read algo-perf benchmark controls from the base config layer.
     m_rebenchAlgo  = reader.getBool(kRebenchAlgo, m_rebenchAlgo);
 #   endif
     m_syslog            = reader.getBool(kSyslog, m_syslog);
@@ -159,7 +161,13 @@ void xmrig::BaseConfig::printVersions()
     snprintf(buf, sizeof buf, "MSVC/%d", MSVC_VERSION);
 #   endif
 
-    Log::print(GREEN_BOLD(" * ") WHITE_BOLD("%-13s") CYAN_BOLD("%s/%s") WHITE_BOLD(" %s") WHITE_BOLD(" (built for %s") WHITE_BOLD(" %s,") WHITE_BOLD(" %s)"), "ABOUT", APP_NAME, APP_VERSION, buf, APP_OS, APP_ARCH, APP_BITS);
+    const char *appArch = APP_ARCH;
+
+#   if defined(XMRIG_ARM_V9)
+    appArch = "ARMv9";
+#   endif
+
+    Log::print(GREEN_BOLD(" * ") WHITE_BOLD("%-13s") CYAN_BOLD("%s/%s") WHITE_BOLD(" %s") WHITE_BOLD(" (built for %s") WHITE_BOLD(" %s,") WHITE_BOLD(" %s)"), "ABOUT", APP_NAME, APP_VERSION, buf, APP_OS, appArch, APP_BITS);
 
     std::string libs;
 

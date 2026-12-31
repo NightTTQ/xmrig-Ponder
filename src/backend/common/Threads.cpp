@@ -128,6 +128,7 @@ xmrig::String xmrig::Threads<T>::profileName(const Algorithm &algorithm, bool st
         }
     }
 
+    // Panthera/DefyX can reuse the standard rx CPU profile.
     if (std::is_same<T, CpuThreads>::value && (name == "defyx" || name == "panthera") && has("rx")) return "rx";
 
     if (has(kAsterisk)) {

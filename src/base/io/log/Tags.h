@@ -59,6 +59,7 @@ public:
 #   endif
 
 #   ifdef XMRIG_FEATURE_MO_BENCHMARK
+    // Log tag used by algo-perf benchmark reporting.
     static const char *benchmark();
 #   endif
 

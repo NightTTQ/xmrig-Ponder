@@ -39,6 +39,7 @@ extern "C" {
 #endif
 
 // Taken from keccak-gate.c
+// Internal linkage avoids exporting this GhostRider helper state.
 static const int hard_coded_eb = 1;
 
 /*

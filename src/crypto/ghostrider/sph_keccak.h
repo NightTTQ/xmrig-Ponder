@@ -40,6 +40,7 @@
 extern "C" {
 #endif
 
+// hard_coded_eb is internal to sph_keccak.c in this fork.
 #include "sph_types.h"
 #include <stddef.h>
 

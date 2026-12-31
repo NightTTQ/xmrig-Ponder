@@ -28,6 +28,7 @@
 #include "base/kernel/config/BaseConfig.h"
 #include "base/tools/Object.h"
 #ifdef XMRIG_FEATURE_MO_BENCHMARK
+// Config owns the per-algorithm benchmark cache.
 #include "core/MoBenchmark.h"
 #endif
 
@@ -104,12 +105,14 @@ public:
     void getJSON(rapidjson::Document &doc) const override;
 
 #   ifdef XMRIG_FEATURE_MO_BENCHMARK
+    // Runtime access to algo-perf benchmark data.
     inline MoBenchmark &benchmark()           { return m_benchmark; }
 #   endif
 
 private:
     ConfigPrivate *d_ptr;
 #   ifdef XMRIG_FEATURE_MO_BENCHMARK
+    // Persisted algo-perf benchmark data.
     MoBenchmark m_benchmark;
 #   endif
 };

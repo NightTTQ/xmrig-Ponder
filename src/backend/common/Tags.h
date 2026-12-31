@@ -47,6 +47,7 @@ const char *cuda_tag();
 #endif
 
 #ifdef XMRIG_FEATURE_MO_BENCHMARK
+// Backend log tag for algo-perf benchmark output.
 const char *bm_tag();
 #endif
 

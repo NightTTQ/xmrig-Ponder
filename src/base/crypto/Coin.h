@@ -35,11 +35,10 @@ public:
         MONERO,
         SUMO,
         ARQ,
-        XEQ,
         GRAFT,
-        KEVA,
         RAVEN,
         WOWNERO,
+        // Extra pool coin ids that reuse existing RandomX variants.
         ZEPHYR,
         TOWNFORGE,
         YADA,

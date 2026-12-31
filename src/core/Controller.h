@@ -45,6 +45,7 @@ public:
 
     int init() override;
 #   ifdef XMRIG_FEATURE_MO_BENCHMARK
+    // Benchmark mode initializes the miner before connecting pools.
     void pre_start();
 #   endif
     void start() override;

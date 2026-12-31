@@ -240,6 +240,7 @@ void xmrig::BaseTransform::transform(rapidjson::Document &doc, int key, const ch
 
     case IConfig::RetriesKey:       /* --retries */
 #   ifdef XMRIG_FEATURE_MO_BENCHMARK
+    // Numeric algo-perf CLI keys are stored in base config.
     case IConfig::BenchAlgoTimeKey: /* --bench-algo-time */
     case IConfig::AlgoMinTimeKey:   /* --algo-min-time */
 #   endif
@@ -266,6 +267,7 @@ void xmrig::BaseTransform::transform(rapidjson::Document &doc, int key, const ch
     case IConfig::DaemonKey:      /* --daemon */
 #   endif
 #   ifdef XMRIG_FEATURE_MO_BENCHMARK
+    // Boolean algo-perf CLI key is stored in base config.
     case IConfig::RebenchAlgoKey: /* --rebench-algo */
 #   endif
     case IConfig::PauseOnBatteryKey: /* --pause-on-battery */
@@ -334,6 +336,7 @@ void xmrig::BaseTransform::transformBoolean(rapidjson::Document &doc, int key, b
         return set(doc, BaseConfig::kTitle, enable);
 
 #   ifdef XMRIG_FEATURE_MO_BENCHMARK
+    // Map --rebench-algo into the persisted benchmark config.
     case IConfig::RebenchAlgoKey: /* --rebench-algo */
         return set(doc, BaseConfig::kRebenchAlgo, enable);
 #   endif
@@ -387,6 +390,7 @@ void xmrig::BaseTransform::transformUint64(rapidjson::Document &doc, int key, ui
 #   endif
 
 #   ifdef XMRIG_FEATURE_MO_BENCHMARK
+    // Map benchmark timing flags into the persisted benchmark config.
     case IConfig::BenchAlgoTimeKey: /* --bench-algo-time */
         return set(doc, BaseConfig::kBenchAlgoTime, arg);
 

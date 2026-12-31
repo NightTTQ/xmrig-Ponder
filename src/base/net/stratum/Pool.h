@@ -47,6 +47,7 @@ public:
         MODE_DAEMON,
         MODE_SELF_SELECT,
 #       if defined XMRIG_ALGO_KAWPOW || defined XMRIG_ALGO_GHOSTRIDER
+        // Auto mode supports pool-directed switches into Eth-style job framing.
         MODE_AUTO_ETH,
 #       endif
 #       ifdef XMRIG_FEATURE_BENCHMARK

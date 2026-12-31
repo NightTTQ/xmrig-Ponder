@@ -85,6 +85,7 @@ int xmrig::App::exec()
     }
 
 #   ifdef XMRIG_FEATURE_MO_BENCHMARK
+    // Run offline algo-perf before connecting to a pool when config needs it.
     const std::vector<Pool>& pools = m_controller->config()->pools().data();
     if (pools.size() != 1 || pools[0].mode() != Pool::MODE_BENCHMARK) {
         m_controller->pre_start();

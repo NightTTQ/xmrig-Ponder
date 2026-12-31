@@ -40,6 +40,7 @@ if (CMAKE_CXX_COMPILER_ID MATCHES GNU)
         add_definitions(-DHAVE_ROTR)
     endif()
 
+    # MSYS links like the Windows GNU toolchain.
     if (WIN32 OR CMAKE_SYSTEM_NAME MATCHES "MSYS")
         if (CMAKE_SIZEOF_VOID_P EQUAL 8)
             set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static")
@@ -96,11 +97,13 @@ elseif (CMAKE_CXX_COMPILER_ID MATCHES Clang)
         endif()
     endif()
 
+    # Keep MSYS ARM/static behavior aligned with Windows.
     if (((WIN32 OR CMAKE_SYSTEM_NAME MATCHES "MSYS") AND ARM_TARGET) OR BUILD_STATIC)
         set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static")
     endif()
 endif()
 
+# MSYS uses Windows cache-flush behavior, not POSIX builtin probing.
 if (NOT WIN32 AND NOT CMAKE_SYSTEM_NAME MATCHES "MSYS")
     check_symbol_exists("__builtin___clear_cache" "stdlib.h" HAVE_BUILTIN_CLEAR_CACHE)
     if (HAVE_BUILTIN_CLEAR_CACHE)

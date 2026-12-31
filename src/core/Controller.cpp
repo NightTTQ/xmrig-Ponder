@@ -62,6 +62,7 @@ int xmrig::Controller::init()
 }
 
 #ifdef XMRIG_FEATURE_MO_BENCHMARK
+// Benchmark mode needs the miner object before the normal network start path.
 void xmrig::Controller::pre_start()
 {
     m_miner = std::make_shared<Miner>(this);
@@ -73,6 +74,7 @@ void xmrig::Controller::start()
 {
     Base::start();
 
+    // Pre_start can already allocate the miner for benchmark runs.
     if (m_miner == nullptr) m_miner = std::make_shared<Miner>(this);
 
     network()->connect();

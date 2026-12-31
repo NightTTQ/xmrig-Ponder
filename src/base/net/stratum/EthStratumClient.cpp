@@ -20,6 +20,7 @@
 #include <iomanip>
 #include <sstream>
 #include <stdexcept>
+#include <vector>
 
 
 #include "base/net/stratum/EthStratumClient.h"
@@ -32,17 +33,18 @@
 #include "base/io/json/JsonRequest.h"
 #include "base/io/log/Log.h"
 #include "base/kernel/interfaces/IClientListener.h"
+#include "base/tools/Cvt.h"
 #include "net/JobResult.h"
 
 #ifdef XMRIG_ALGO_GHOSTRIDER
 #include <cmath>
+// Flex merkle handling uses SHA3 before the Bitcoin-style merkle reduction.
 #include "base/crypto/sha3.h"
 
 extern "C" {
 #include "crypto/ghostrider/sph_sha2.h"
 }
 
-#include "base/tools/Cvt.h"
 #endif
 
 
@@ -78,7 +80,8 @@ int64_t xmrig::EthStratumClient::submit(const JobResult& result)
     params.PushBack(result.jobId.toJSON(), allocator);
 
 #   ifdef XMRIG_ALGO_GHOSTRIDER
-    if (m_pool.algorithm().family() == Algorithm::GHOSTRIDER) {
+    // Flex/KCN shares GhostRider Ethereum-style submit framing.
+    if (result.algorithm.family() == Algorithm::GHOSTRIDER) {
         params.PushBack(Value("00000000000000000000000000000000", static_cast<uint32_t>(m_extraNonce2Size * 2)), allocator);
         params.PushBack(Value(m_ntime.data(), allocator), allocator);
 
@@ -112,9 +115,16 @@ int64_t xmrig::EthStratumClient::submit(const JobResult& result)
 
     JsonRequest::create(doc, m_sequence, "mining.submit", params);
 
+    // Pools that negotiate the result extension can verify the final PoW
+    // hash. Send it in the envelope to preserve the native ETH parameters.
+    if (hasExtension(EXT_SUBMIT_RESULT) && result.submitMode == Job::SUBMIT_ETH) {
+        doc.AddMember("result", Cvt::toHex(result.result(), 32, doc), allocator);
+    }
+
     uint64_t actual_diff;
 
 #   ifdef XMRIG_ALGO_GHOSTRIDER
+    // Flex/KCN shares GhostRider result endian handling.
     if (result.algorithm.family() == Algorithm::GHOSTRIDER) {
         actual_diff = reinterpret_cast<const uint64_t*>(result.result())[3];
     }
@@ -203,6 +213,7 @@ void xmrig::EthStratumClient::parseNotification(const char *method, const rapidj
             return;
         }
 
+        // Accept mining.set_difficulty for all GhostRider-family jobs.
         if (m_pool.algorithm().family() != Algorithm::GHOSTRIDER) {
             return;
         }
@@ -233,10 +244,17 @@ void xmrig::EthStratumClient::parseNotification(const char *method, const rapidj
         auto arr = params.GetArray();
 
         auto algo = m_pool.algorithm();
-        if (!algo.isValid()) {
+        if (!algo.isValid() && !hasNotificationAlgo()) {
             algo = m_pool.coin().algorithm();
         }
 
+        if (!algo.isValid() || (algo.family() != Algorithm::KAWPOW && algo.family() != Algorithm::GHOSTRIDER)) {
+            LOG_ERR("%s " RED("invalid native mining.notify algorithm"), tag());
+            close();
+            return;
+        }
+
+        // Flex/KCN keeps GhostRider-family notify framing.
         const size_t min_arr_size = (algo.family() == Algorithm::GHOSTRIDER) ? 8 : 6;
 
         if (arr.Size() < min_arr_size) {
@@ -253,11 +271,13 @@ void xmrig::EthStratumClient::parseNotification(const char *method, const rapidj
         job.setId(arr[0].GetString());
 
         job.setAlgorithm(algo);
+        job.setSubmitMode(Job::SUBMIT_ETH);
         job.setExtraNonce(m_extraNonce.second);
 
         std::stringstream s;
 
 #       ifdef XMRIG_ALGO_GHOSTRIDER
+        // Flex/KCN shares the GhostRider family job parser with a different merkle path.
         if (algo.family() == Algorithm::GHOSTRIDER) {
             // Raptoreum uses Bitcoin's Stratum protocol
             // https://en.bitcoinwiki.org/wiki/Stratum_mining_protocol#mining.notify
@@ -308,6 +328,7 @@ void xmrig::EthStratumClient::parseNotification(const char *method, const rapidj
                 }
             }
 
+            // Flex/GhostRider family stratum jobs share framing but not all merkle rules.
             if (algo.id() == Algorithm::GHOSTRIDER_RTM) {
               sha256d(merkle_root, buf.data(), static_cast<int>(buf.size()));
               auto merkle_branches = arr[4].GetArray();
@@ -322,33 +343,30 @@ void xmrig::EthStratumClient::parseNotification(const char *method, const rapidj
                   sha256d(merkle_root, merkle_root, 64);
               }
             } else {
-              #define SHA3_256(a, b, c) sha3_HashBuffer(256, SHA3_FLAGS_NONE, b, c, a, 32)
               auto merkle_branches = arr[4].GetArray();
               int length = merkle_branches.Size() + 1;
-              uint8_t* merkle_tree = new uint8_t[32*length];
-              SHA3_256(merkle_tree, buf.data(), static_cast<int>(buf.size()));
-              SHA3_256(merkle_tree, merkle_tree, 32);
+              std::vector<uint8_t> merkle_tree(32 * length);
+              sha3_HashBuffer(256, SHA3_FLAGS_NONE, buf.data(), static_cast<int>(buf.size()), merkle_tree.data(), 32);
+              sha3_HashBuffer(256, SHA3_FLAGS_NONE, merkle_tree.data(), 32, merkle_tree.data(), 32);
               for (int i = 1; i < length; ++i) {
                   auto& b = merkle_branches[i-1];
                   buf = b.IsString() ? Cvt::fromHex(b.GetString(), b.GetStringLength()) : Buffer();
                   if (buf.size() != 32) {
                       LOG_ERR("%s " RED("invalid mining.notify notification: param 4 is invalid"), tag());
-                      delete [] merkle_tree;
                       return;
                   }
-                  memcpy(merkle_tree + 32*i, buf.data(), 32);
+                  memcpy(merkle_tree.data() + 32*i, buf.data(), 32);
               }
               while (length > 1) {
                   int j = 0;
                   for (int i = 0; i < length; i += 2, ++j) {
-                      memcpy(merkle_root, merkle_tree + 32*i, 32);
-                      memcpy(merkle_root + 32, merkle_tree + 32*(i + 1 == length ? i : i+1), 32);
-                      sha256d(merkle_tree + 32*j, merkle_root, 64);
+                      memcpy(merkle_root, merkle_tree.data() + 32*i, 32);
+                      memcpy(merkle_root + 32, merkle_tree.data() + 32*(i + 1 == length ? i : i+1), 32);
+                      sha256d(merkle_tree.data() + 32*j, merkle_root, 64);
                   }
                   length = j;
               }
-              memcpy(merkle_root, merkle_tree, 32);
-              delete [] merkle_tree;
+              memcpy(merkle_root, merkle_tree.data(), 32);
             }
 
             s << Cvt::toHex(merkle_root, 32);
