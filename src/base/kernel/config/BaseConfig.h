@@ -41,6 +41,7 @@ class BaseConfig : public IConfig
 {
 public:
 #   ifdef XMRIG_FEATURE_MO_BENCHMARK
+    // Persisted controls for algo-perf benchmarking and switch throttling.
     static const char *kAlgoMinTime;
     static const char *kAlgoPerf;
 #   endif
@@ -86,6 +87,7 @@ public:
     inline uint32_t printTime() const                       { return m_printTime; }
 
 #   ifdef XMRIG_FEATURE_MO_BENCHMARK
+    // Expose algo-perf controls to mining and network runtime.
     inline bool isRebenchAlgo() const                       { return m_rebenchAlgo; }
     inline int  benchAlgoTime() const                       { return m_benchAlgoTime; }
     inline int  algoMinTime() const                         { return m_algoMinTime; }
@@ -122,6 +124,7 @@ protected:
     uint32_t m_printTime    = 60;
 
 #   ifdef XMRIG_FEATURE_MO_BENCHMARK
+    // Defaults for offline benchmark timing and pool switch throttle.
     bool m_rebenchAlgo   = false;
     int  m_benchAlgoTime = 10;
     int  m_algoMinTime   = 0;

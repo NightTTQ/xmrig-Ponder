@@ -58,10 +58,16 @@ public:
         AV_MAX
     };
 
+    // Flex/KCN chooses from three final hashes instead of standard CN's four.
+    enum class Finalizer {
+        Standard,
+        Flex
+    };
+
     CnHash();
     virtual ~CnHash();
 
-    static cn_hash_fun fn(const Algorithm &algorithm, AlgoVariant av, Assembly::Id assembly);
+    static cn_hash_fun fn(const Algorithm &algorithm, AlgoVariant av, Assembly::Id assembly, Finalizer finalizer = Finalizer::Standard);
 
 private:
     struct cn_hash_fun_array {
@@ -69,6 +75,8 @@ private:
     };
 
     std::map<Algorithm, cn_hash_fun_array*> m_map;
+    // Flex uses the same CN stages with a fork-specific finalizer table.
+    std::map<Algorithm, cn_hash_fun_array*> m_flexMap;
 };
 
 

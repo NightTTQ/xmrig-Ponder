@@ -34,7 +34,7 @@ xmrig::BasicCpuInfo::BasicCpuInfo() :
     }
 
 #   if (XMRIG_ARM == 8)
-    memcpy(m_brand, "ARMv8", 5);
+    memcpy(m_brand, "AArch64", 7);
 #   else
     memcpy(m_brand, "ARMv7", 5);
 #   endif
@@ -52,6 +52,7 @@ const char *xmrig::BasicCpuInfo::backend() const
 xmrig::CpuThreads xmrig::BasicCpuInfo::threads(const Algorithm &algorithm, uint32_t) const
 {
 #   ifdef XMRIG_ALGO_GHOSTRIDER
+    // Flex/KCN shares GhostRider family detection but is single-hash.
     switch (algorithm.id()) {
         case Algorithm::GHOSTRIDER_RTM: return CpuThreads(threads(), 8);
         case Algorithm::FLEX_KCN:       return CpuThreads(threads(), 1);

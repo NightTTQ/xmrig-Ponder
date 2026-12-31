@@ -231,6 +231,7 @@ xmrig::IClient *xmrig::Pool::createClient(int id, IClientListener *listener) con
         if ((f == Algorithm::KAWPOW) || (f == Algorithm::GHOSTRIDER) || (m_coin == Coin::RAVEN)) {
             client = new EthStratumClient(id, Platform::userAgent(), listener);
         }
+        // AutoClient is needed so pools can switch protocols by job.
         else {
             client = new AutoClient(id, Platform::userAgent(), listener);
         }

@@ -1,18 +1,18 @@
 # XMRig
 
-[![Github All Releases](https://img.shields.io/github/downloads/xmrig/xmrig/total.svg)](https://github.com/NightTTQ/xmrig-Ponder/releases)
-[![Release](https://img.shields.io/github/release/xmrig/xmrig/all.svg)](https://github.com/NightTTQ/xmrig-Ponder/releases)
-[![GitHub Release Date](https://img.shields.io/github/release-date/xmrig/xmrig.svg)](https://github.com/NightTTQ/xmrig-Ponder/releases)
-[![GitHub license](https://img.shields.io/github/license/xmrig/xmrig.svg)](https://github.com/NightTTQ/xmrig-Ponder/blob/master/LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/xmrig/xmrig.svg)](https://github.com/NightTTQ/xmrig-Ponder/stargazers)
-[![GitHub forks](https://img.shields.io/github/forks/xmrig/xmrig.svg)](https://github.com/NightTTQ/xmrig-Ponder/network)
+[![GitHub downloads](https://img.shields.io/github/downloads/NightTTQ/xmrig-Ponder/total.svg)](https://github.com/NightTTQ/xmrig-Ponder/releases)
+[![GitHub release](https://img.shields.io/github/v/release/NightTTQ/xmrig-Ponder.svg)](https://github.com/NightTTQ/xmrig-Ponder/releases)
+[![GitHub release date](https://img.shields.io/github/release-date/NightTTQ/xmrig-Ponder.svg)](https://github.com/NightTTQ/xmrig-Ponder/releases)
+[![GitHub license](https://img.shields.io/github/license/NightTTQ/xmrig-Ponder.svg)](https://github.com/NightTTQ/xmrig-Ponder/blob/main/LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/NightTTQ/xmrig-Ponder.svg)](https://github.com/NightTTQ/xmrig-Ponder/stargazers)
+[![GitHub forks](https://img.shields.io/github/forks/NightTTQ/xmrig-Ponder.svg)](https://github.com/NightTTQ/xmrig-Ponder/forks)
 
-XMRig is a high performance, open source, cross platform RandomX, KawPow, CryptoNight and [GhostRider](https://github.com/xmrig/xmrig/tree/master/src/crypto/ghostrider#readme) unified CPU/GPU miner and [RandomX benchmark](https://xmrig.com/benchmark). Official binaries are available for Windows, Linux, macOS and FreeBSD.
+XMRig Ponder is based on [XMRig](https://github.com/xmrig/xmrig), an open-source, cross-platform CPU/GPU miner and [RandomX benchmark](https://xmrig.com/benchmark). It supports RandomX, KawPow, CryptoNight and [GhostRider](https://github.com/xmrig/xmrig/tree/master/src/crypto/ghostrider#readme). Ponder binaries are available for Windows, Linux and macOS.
 
 ## Mining backends
 - **CPU** (x86/x64/ARMv7/ARMv8/RISC-V)
 - **OpenCL** for AMD GPUs.
-- **CUDA** for NVIDIA GPUs via external [CUDA plugin](https://github.com/NightTTQ/xmrig-Ponder-cuda).
+- **CUDA** for NVIDIA GPUs via external [CUDA plugin](https://github.com/xmrig/xmrig-cuda).
 
 ## Download
 * **[Binary releases](https://github.com/NightTTQ/xmrig-Ponder/releases)**
@@ -24,8 +24,17 @@ The preferred way to configure the miner is the [JSON config file](https://xmrig
 * **[Wizard](https://xmrig.com/wizard)** helps you create initial configuration for the miner.
 * **[Workers](http://workers.xmrig.info)** helps manage your miners via HTTP API.
 
+## Hash tests
+Run the offline CPU hash suite without pool, API, or miner network dependencies:
+
+```bash
+./tests/hash/check.sh
+```
+
+The script builds the standalone hash-test binary and runs both the regular known-answer suite and the full RandomX mode checks.
+
 ## Donations
-* Default donation 5% (5 minute in 100 minutes) can be increased via option `donate-level` or disabled in source code.
+* Default donation 5% (5 minutes in 100 minutes) can be increased via option `donate-level` or disabled in source code.
 * XMR: `48edfHu7V9Z84YzzMa6fUueoELZ9ZRXq9VetWzYGzKt52XU5xvqgzYnDK9URnRoJMk1j8nLwEVsaSWJ4fhdUyZijBGUicoD`
 
 ## Developers

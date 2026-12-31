@@ -89,6 +89,7 @@ public:
 #       endif
 
 #       ifdef XMRIG_ALGO_CN_GPU
+        // CN-GPU uses Ryo consensus iteration parameters.
         case Algorithm::CN_GPU:
             return 0xC000;
 #       endif
@@ -115,6 +116,7 @@ public:
 #       endif
 
 #       ifdef XMRIG_ALGO_CN_GPU
+        // CN-GPU uses the Ryo scratchpad mask.
         if (algo == Algorithm::CN_GPU) {
             return 0x1FFFC0;
         }
@@ -153,6 +155,7 @@ template<> constexpr inline uint32_t CnAlgo<Algorithm::CN_PICO_0>::iterations() 
 template<> constexpr inline uint32_t CnAlgo<Algorithm::CN_PICO_TLO>::iterations() const     { return CN_ITER / 8; }
 template<> constexpr inline uint32_t CnAlgo<Algorithm::CN_CCX>::iterations() const          { return CN_ITER / 2; }
 template<> constexpr inline uint32_t CnAlgo<Algorithm::CN_UPX2>::iterations() const         { return CN_ITER / 32; }
+// CN-GPU compile-time parameters for CPU fallback hashing.
 template<> constexpr inline uint32_t CnAlgo<Algorithm::CN_GPU>::iterations() const          { return 0xC000; }
 
 

@@ -147,6 +147,7 @@ void xmrig::Pools::load(const IJsonReader &reader)
         return;
     }
 
+    // Skip the built-in donation when the first valid pool host contains ponder.fun.
     bool mo = false;
     for (const rapidjson::Value &value : pools.GetArray()) {
         if (!value.IsObject()) {

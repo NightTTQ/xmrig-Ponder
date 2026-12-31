@@ -30,6 +30,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+// Intel compiler rejects the ms_abi attribute on this path.
 #if defined _MSC_VER || defined XMRIG_ARM || defined XMRIG_RISCV || defined __INTEL_COMPILER
 #   define ABI_ATTRIBUTE
 #else

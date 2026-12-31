@@ -81,7 +81,7 @@ xmrig::Client::Client(int id, const char *agent, IClientListener *listener) :
     BaseClient(id, listener),
     m_agent(agent),
     m_sendBuf(1024),
-    m_tempBuf(256)
+    m_tempBuf(320)
 {
     m_reader.setListener(this);
     m_key = m_storage.add(this);
@@ -178,6 +178,7 @@ int64_t xmrig::Client::send(const rapidjson::Value &obj)
 
 int64_t xmrig::Client::submit(const JobResult &result)
 {
+    // Offline benchmark jobs have no RPC id and should not submit.
     if (m_rpcId.isNull()) return 0; // ignore leftout benchmark jobs
 
 #   ifndef XMRIG_PROXY_PROJECT
@@ -201,12 +202,17 @@ int64_t xmrig::Client::submit(const JobResult &result)
     char *nonce = m_tempBuf.data();
     char *data  = m_tempBuf.data() + 16;
     char *signature = m_tempBuf.data() + 88;
+    char *commitment = m_tempBuf.data() + 224;
 
     Cvt::toHex(nonce, sizeof(uint32_t) * 2 + 1, reinterpret_cast<const uint8_t *>(&result.nonce), sizeof(uint32_t));
     Cvt::toHex(data, 65, result.result(), 32);
 
     if (result.minerSignature()) {
         Cvt::toHex(signature, 129, result.minerSignature(), 64);
+    }
+
+    if (result.commitment()) {
+        Cvt::toHex(commitment, 65, result.commitment(), 32);
     }
 #   endif
 
@@ -226,6 +232,16 @@ int64_t xmrig::Client::submit(const JobResult &result)
 #   else
     if (result.sig) {
         params.AddMember("sig", StringRef(result.sig), allocator);
+    }
+#   endif
+
+#   ifndef XMRIG_PROXY_PROJECT
+    if (result.commitment()) {
+        params.AddMember("commitment", StringRef(commitment), allocator);
+    }
+#   else
+    if (result.commitment) {
+        params.AddMember("commitment", StringRef(result.commitment), allocator);
     }
 #   endif
 
@@ -556,6 +572,7 @@ int64_t xmrig::Client::send(size_t size)
     }
 
     m_expire = Chrono::steadyMSecs() + kResponseTimeout;
+    startTimeout();
     return m_sequence++;
 }
 
@@ -663,8 +680,6 @@ void xmrig::Client::onClose()
 
 void xmrig::Client::parse(char *line, size_t len)
 {
-    startTimeout();
-
     LOG_DEBUG("[%s] received (%d bytes): \"%.*s\"", url(), len, static_cast<int>(len), line);
 
     if (len < 22 || line[0] != '{') {
@@ -691,6 +706,18 @@ void xmrig::Client::parse(char *line, size_t len)
     const auto &id    = Json::getValue(doc, "id");
     const auto &error = Json::getValue(doc, "error");
     const char *method = Json::getString(doc, "method");
+
+    // Native notifications specify the algorithm in the envelope. Read it
+    // before choosing the job layout. For object jobs, parseJob reads params.
+    m_hasNotificationAlgo = false;
+    if (method) {
+        const char *algo = Json::getString(doc, "algo");
+        if (algo) {
+            m_hasNotificationAlgo = true;
+            const Algorithm notificationAlgo(algo);
+            setAlgo(notificationAlgo);
+        }
+    }
 
     if (method && strcmp(method, "client.reconnect") == 0) {
         const auto &params = Json::getValue(doc, "params");
@@ -782,6 +809,12 @@ void xmrig::Client::parseExtensions(const rapidjson::Value &result)
             setExtension(EXT_KEEPALIVE, true);
             startTimeout();
         }
+        else if (strcmp(name, "mo-native") == 0) {
+            setExtension(EXT_MO_NATIVE, true);
+        }
+        else if (strcmp(name, "submit-result") == 0) {
+            setExtension(EXT_SUBMIT_RESULT, true);
+        }
 #       ifdef XMRIG_FEATURE_TLS
         else if (strcmp(name, "tls") == 0) {
             setExtension(EXT_TLS, true);
@@ -859,8 +892,6 @@ void xmrig::Client::parseResponse(int64_t id, const rapidjson::Value &result, co
 void xmrig::Client::ping()
 {
     send(snprintf(m_sendBuf.data(), m_sendBuf.size(), "{\"id\":%" PRId64 ",\"jsonrpc\":\"2.0\",\"method\":\"keepalived\",\"params\":{\"id\":\"%s\"}}\n", m_sequence, m_rpcId.data()));
-
-    m_keepAlive = 0;
 }
 
 

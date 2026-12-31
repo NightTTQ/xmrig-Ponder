@@ -31,6 +31,7 @@
 
 
 #ifdef XMRIG_ALGO_CN_GPU
+// CN-GPU uses the Ryo OpenCL runner instead of the standard CN runner.
 #   include "backend/opencl/runners/OclRyoRunner.h"
 #endif
 
@@ -98,6 +99,7 @@ xmrig::OclWorker::OclWorker(size_t id, const OclLaunchData &data) :
 
     default:
 #       ifdef XMRIG_ALGO_CN_GPU
+        // Dispatch CN-GPU jobs to the Ryo runner.
         if (m_algorithm == Algorithm::CN_GPU) {
             m_runner = new OclRyoRunner(id, data);
         }

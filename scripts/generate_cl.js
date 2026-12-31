@@ -49,8 +49,6 @@ function rx()
         'randomx_constants_monero.h',
         'randomx_constants_wow.h',
         'randomx_constants_arqma.h',
-        'randomx_constants_equilibria.h',
-        'randomx_constants_keva.h',
         'randomx_constants_graft.h',
         'aes.cl',
         'blake2b.cl',
@@ -78,6 +76,7 @@ function kawpow()
 }
 
 
+// Regenerate the fork-only CN-GPU embedded OpenCL header.
 function cn_gpu()
 {
     const cn_gpu = opencl_minify(addIncludes('cryptonight_gpu.cl', [ 'wolf-aes.cl', 'keccak.cl' ]));
@@ -101,6 +100,7 @@ const cwd = process.cwd();
 process.chdir(path.resolve(cwd, 'cn'));
 cn();
 cn_r();
+// Keep CN-GPU in the normal OpenCL regeneration path.
 cn_gpu();
 
 process.chdir(path.resolve(cwd, 'rx'));

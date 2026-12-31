@@ -49,12 +49,41 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <cassert>
 
+// Panthera/Scala pre-hash uses yespower plus KangarooTwelve.
 extern "C" {
 #include "crypto/randomx/panthera/yespower.h"
 #include "crypto/randomx/panthera/KangarooTwelve.h"
 }
 
 #include "crypto/rx/Profiler.h"
+#include "base/net/stratum/Job.h"
+
+// Patch copied x86 dataset-read JIT snippets by opcode.
+#if defined(XMRIG_FEATURE_ASM) && (defined(_M_X64) || defined(__x86_64__))
+static void patchCodeReadDatasetMask(uint8_t *code, const uint32_t size, const uint32_t mask)
+{
+	uint32_t patched = 0;
+
+	for (uint32_t i = 0; i + 6 <= size; ++i) {
+		if (code[i] == 0x81 && (code[i + 1] == 0xe1 || code[i + 1] == 0xe2)) {
+			memcpy(code + i + 2, &mask, sizeof(mask));
+			++patched;
+		}
+	}
+
+	assert(patched == 2);
+}
+#endif
+
+RandomX_ConfigurationMoneroV2::RandomX_ConfigurationMoneroV2()
+{
+	ProgramSize = 384;
+
+	Tweak_V2_CFROUND = 1;
+	Tweak_V2_AES = 1;
+	Tweak_V2_PREFETCH = 1;
+	Tweak_V2_COMMITMENT = 1;
+}
 
 RandomX_ConfigurationWownero::RandomX_ConfigurationWownero()
 {
@@ -93,16 +122,6 @@ RandomX_ConfigurationArqma::RandomX_ConfigurationArqma()
 	ScratchpadL3_Size = 262144;
 }
 
-RandomX_ConfigurationEquilibria::RandomX_ConfigurationEquilibria()
-{
-  ArgonIterations = 1;
-  ArgonSalt = "RandomXEQ\x01";
-  ProgramIterations = 1024;
-  ProgramCount = 4;
-  ScratchpadL2_Size = 131072;
-  ScratchpadL3_Size = 262144;
-}
-
 RandomX_ConfigurationGraft::RandomX_ConfigurationGraft()
 {
 	ArgonLanes = 2;
@@ -117,13 +136,6 @@ RandomX_ConfigurationSafex::RandomX_ConfigurationSafex()
 	ArgonSalt = "RandomSFX\x01";
 }
 
-RandomX_ConfigurationKeva::RandomX_ConfigurationKeva()
-{
-	ArgonSalt = "RandomKV\x01";
-	ScratchpadL2_Size = 131072;
-	ScratchpadL3_Size = 1048576;
-}
-
 RandomX_ConfigurationYada::RandomX_ConfigurationYada()
 {
 	ArgonSalt = "RandomXYadaCoin\x03";
@@ -131,6 +143,7 @@ RandomX_ConfigurationYada::RandomX_ConfigurationYada()
 	ArgonIterations = 4;
 }
 
+// Panthera/Scala consensus parameters for panthera.
 RandomX_ConfigurationScala::RandomX_ConfigurationScala()
 {
 	ArgonMemory       = 131072;
@@ -150,6 +163,7 @@ RandomX_ConfigurationScala::RandomX_ConfigurationScala()
 }
 
 RandomX_ConfigurationBase::RandomX_ConfigurationBase()
+	// Make memory, cache accesses, and dataset size runtime-configurable.
 	: ArgonMemory(262144)
 	, CacheAccesses(8)
 	, DatasetBaseSize(2147483648)
@@ -193,6 +207,10 @@ RandomX_ConfigurationBase::RandomX_ConfigurationBase()
 	, RANDOMX_FREQ_CFROUND(1)
 	, RANDOMX_FREQ_ISTORE(16)
 	, RANDOMX_FREQ_NOP(0)
+	, Tweak_V2_CFROUND(0)
+	, Tweak_V2_AES(0)
+	, Tweak_V2_PREFETCH(0)
+	, Tweak_V2_COMMITMENT(0)
 {
 	fillAes4Rx4_Key[0] = rx_set_int_vec_i128(0x99e5d23f, 0x2f546d2b, 0xd1833ddb, 0x6421aadd);
 	fillAes4Rx4_Key[1] = rx_set_int_vec_i128(0xa5dfcde5, 0x06f79d53, 0xb6913f55, 0xb20e3450);
@@ -220,17 +238,22 @@ RandomX_ConfigurationBase::RandomX_ConfigurationBase()
 		const uint8_t* b = addr(randomx_sshash_end);
 		memcpy(codeSshPrefetchTweaked, a, b - a);
 	}
+	// Copy dataset-read code so Apply() can patch fork dataset masks.
 	{
 		const uint8_t* a = addr(randomx_program_read_dataset);
-		const uint8_t* b = addr(randomx_program_read_dataset_ryzen);
-		memcpy(codeReadDatasetTweaked, a, b - a);
-		codeReadDatasetTweakedSize = b - a;
+		const uint8_t* b = addr(randomx_program_read_dataset_v2);
+		const auto size = static_cast<size_t>(b - a);
+		assert(size <= sizeof(codeReadDatasetTweaked));
+		memcpy(codeReadDatasetTweaked, a, size);
+		codeReadDatasetTweakedSize = static_cast<uint32_t>(size);
 	}
 	{
-		const uint8_t* a = addr(randomx_program_read_dataset_ryzen);
+		const uint8_t* a = addr(randomx_program_read_dataset_v2);
 		const uint8_t* b = addr(randomx_program_read_dataset_sshash_init);
-		memcpy(codeReadDatasetRyzenTweaked, a, b - a);
-		codeReadDatasetRyzenTweakedSize = b - a;
+		const auto size = static_cast<size_t>(b - a);
+		assert(size <= sizeof(codeReadDatasetV2Tweaked));
+		memcpy(codeReadDatasetV2Tweaked, a, size);
+		codeReadDatasetV2TweakedSize = static_cast<uint32_t>(size);
 	}
 	if (xmrig::Cpu::info()->hasBMI2()) {
 		const uint8_t* a = addr(randomx_prefetch_scratchpad_bmi2);
@@ -270,16 +293,15 @@ void RandomX_ConfigurationBase::Apply()
 
 	ScratchpadL3Mask_Calculated = (((ScratchpadL3_Size / sizeof(uint64_t)) - 1) * 8);
 	ScratchpadL3Mask64_Calculated = ((ScratchpadL3_Size / sizeof(uint64_t)) / 8 - 1) * 64;
+	// Fork variants can change dataset size at runtime.
         CacheLineAlignMask_Calculated = (DatasetBaseSize - 1) & ~(RANDOMX_DATASET_ITEM_SIZE - 1);
 
 #if defined(XMRIG_FEATURE_ASM) && (defined(_M_X64) || defined(__x86_64__))
-	*(uint32_t*)(codeShhPrefetchTweaked + 3) = ArgonMemory * 16 - 1;
+	// Patch generated x86 code for fork memory and dataset parameters.
 	*(uint32_t*)(codeSshPrefetchTweaked + 3) = ArgonMemory * 16 - 1;
 	const uint32_t DatasetBaseMask = DatasetBaseSize - RANDOMX_DATASET_ITEM_SIZE;
-	*(uint32_t*)(codeReadDatasetRyzenTweaked + 9) = DatasetBaseMask;
-	*(uint32_t*)(codeReadDatasetRyzenTweaked + 24) = DatasetBaseMask;
-	*(uint32_t*)(codeReadDatasetTweaked + 7) = DatasetBaseMask;
-	*(uint32_t*)(codeReadDatasetTweaked + 23) = DatasetBaseMask;
+	patchCodeReadDatasetMask(codeReadDatasetV2Tweaked, codeReadDatasetV2TweakedSize, DatasetBaseMask);
+	patchCodeReadDatasetMask(codeReadDatasetTweaked, codeReadDatasetTweakedSize, DatasetBaseMask);
 //	*(uint32_t*)(codeReadDatasetLightSshInitTweaked + 59) = DatasetBaseMask;
 
 	const bool hasBMI2 = xmrig::Cpu::info()->hasBMI2();
@@ -340,7 +362,10 @@ typedef void(randomx::JitCompilerX86::* InstructionGeneratorX86_2)(const randomx
 	Log2_ScratchpadL2 = Log2(ScratchpadL2_Size);
 	Log2_ScratchpadL3 = Log2(ScratchpadL3_Size);
 
-#define JIT_HANDLE(x, prev) randomx::JitCompilerRV64::engine[k] = &randomx::JitCompilerRV64::v1_##x
+#define JIT_HANDLE(x, prev) do { \
+		randomx::JitCompilerRV64::engine[k] = &randomx::JitCompilerRV64::v1_##x; \
+		randomx::JitCompilerRV64::inst_map[k] = static_cast<uint8_t>(randomx::InstructionType::x); \
+	} while (0)
 
 #else
 #define JIT_HANDLE(x, prev)
@@ -422,12 +447,12 @@ typedef void(randomx::JitCompilerX86::* InstructionGeneratorX86_2)(const randomx
 }
 
 RandomX_ConfigurationMonero RandomX_MoneroConfig;
+RandomX_ConfigurationMoneroV2 RandomX_MoneroConfigV2;
 RandomX_ConfigurationWownero RandomX_WowneroConfig;
 RandomX_ConfigurationArqma RandomX_ArqmaConfig;
-RandomX_ConfigurationEquilibria RandomX_EquilibriaConfig;
+// Global configurations for fork RandomX-family variants.
 RandomX_ConfigurationGraft RandomX_GraftConfig;
 RandomX_ConfigurationSafex RandomX_SafexConfig;
-RandomX_ConfigurationKeva RandomX_KevaConfig;
 RandomX_ConfigurationScala RandomX_ScalaConfig;
 RandomX_ConfigurationYada RandomX_YadaConfig;
 
@@ -435,6 +460,7 @@ alignas(64) RandomX_ConfigurationBase RandomX_CurrentConfig;
 
 static std::mutex vm_pool_mutex;
 
+// Panthera/Scala replaces the normal Blake2b pre-hash.
 int rx_yespower_k12(void *out, size_t outlen, const void *in, size_t inlen)
 {
 	rx_blake2b_wrapper::run(out, outlen, in, inlen);
@@ -644,6 +670,7 @@ extern "C" {
 		vm->~randomx_vm();
 	}
 
+	// Callers pass the active algorithm so panthera can select its pre-hash.
 	void randomx_calculate_hash(randomx_vm *machine, const void *input, size_t inputSize, void *output, const xmrig::Algorithm algo) {
 		assert(machine != nullptr);
 		assert(inputSize == 0 || input != nullptr);
@@ -663,6 +690,7 @@ extern "C" {
 		machine->getFinalResult(output);
 	}
 
+	// First/next hashing also receives the active algorithm for switch-sensitive variants.
 	void randomx_calculate_hash_first(randomx_vm* machine, uint64_t (&tempHash)[8], const void* input, size_t inputSize, const xmrig::Algorithm algo) {
                 switch (algo) {
                     case xmrig::Algorithm::RX_XLA:   rx_yespower_k12(tempHash, sizeof(tempHash), input, inputSize); break;
@@ -687,6 +715,13 @@ extern "C" {
 		    default: rx_blake2b_wrapper::run(tempHash, sizeof(tempHash), nextInput, nextInputSize);
 		}
 		machine->hashAndFill(output, tempHash);
+	}
+
+	void randomx_calculate_commitment(const void* input, size_t inputSize, const void* hash_in, void* com_out) {
+		uint8_t buf[xmrig::Job::kMaxBlobSize + RANDOMX_HASH_SIZE];
+		memcpy(buf, input, inputSize);
+		memcpy(buf + inputSize, hash_in, RANDOMX_HASH_SIZE);
+		rx_blake2b_wrapper::run(com_out, RANDOMX_HASH_SIZE, buf, inputSize + RANDOMX_HASH_SIZE);
 	}
 
 }

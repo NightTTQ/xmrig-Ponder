@@ -203,6 +203,7 @@ bool xmrig::Config::isShouldSave() const
 #   endif
 
 #   ifdef XMRIG_FEATURE_MO_BENCHMARK
+    // Save refreshed algo-perf data after benchmark runs.
     if (m_benchmark.isNewBenchRun()) {
         return true;
     }
@@ -246,6 +247,7 @@ bool xmrig::Config::read(const IJsonReader &reader, const char *fileName)
 #   endif
 
 #   ifdef XMRIG_FEATURE_MO_BENCHMARK
+    // Load persisted per-algorithm performance hints.
     m_benchmark.read(reader.getValue(kAlgoPerf));
 #   endif
 
@@ -315,6 +317,7 @@ void xmrig::Config::getJSON(rapidjson::Document &doc) const
     doc.AddMember(StringRef(kWatch),                    m_watch, allocator);
 
 #   ifdef XMRIG_FEATURE_MO_BENCHMARK
+    // Persist benchmark controls and algo-perf data.
     doc.AddMember(StringRef(kRebenchAlgo),              isRebenchAlgo(), allocator);
     doc.AddMember(StringRef(kBenchAlgoTime),            benchAlgoTime(), allocator);
     doc.AddMember(StringRef(kAlgoMinTime),              algoMinTime(), allocator);
